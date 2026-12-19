@@ -1,0 +1,20 @@
+{
+  "name": "Древо навыков: Фитнес-тренер",
+  "short_name": "Древо тренера",
+  "description": "RPG-древо прокачки для фитнес-тренера",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
