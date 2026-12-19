@@ -1292,12 +1292,52 @@ window.addEventListener('resize', () => {
 });
 </script>
 <script>
- nodes.forEach(n => { n.y = 1050 - n.y; });
+ nodes.forEach(n => { n._ox = n.x; n._oy = n.y; });
 const b1node = nodes.find(n => n.id === 'b1');
 if (b1node) b1node.name = '💪 ТЕЛО И СИЛА';
-computeBounds();
-initialFit();
-render();
+
+function applyDirection(dir) {
+  nodes.forEach(n => {
+    const ox = n._ox, oy = n._oy;
+    if (dir === 'down')      { n.x = ox;        n.y = oy; }
+    else if (dir === 'up')   { n.x = ox;        n.y = 1050 - oy; }
+    else if (dir === 'left') { n.x = 1050 - oy; n.y = ox; }
+    else if (dir === 'right'){ n.x = oy;        n.y = ox; }
+  });
+  computeBounds();
+  initialFit();
+  render();
+  document.querySelectorAll('.dir-chip').forEach(c => {
+    c.classList.toggle('active', c.dataset.dir === dir);
+  });
+  localStorage.setItem('trainerTree_dir', dir);
+}
+
+const menuPanel = document.getElementById('menu-panel');
+const dirSection = document.createElement('div');
+dirSection.className = 'menu-section';
+dirSection.innerHTML = '<h4>Направление роста</h4><div class="chips">' +
+  '<button class="chip dir-chip" data-dir="up">⬆️ Вверх</button>' +
+  '<button class="chip dir-chip" data-dir="down">⬇️ Вниз</button>' +
+  '<button class="chip dir-chip" data-dir="left">⬅️ Влево</button>' +
+  '<button class="chip dir-chip" data-dir="right">➡️ Вправо</button>' +
+  '</div>';
+const sections = menuPanel.querySelectorAll('.menu-section');
+if (sections.length > 0) {
+  menuPanel.insertBefore(dirSection, sections[sections.length - 1]);
+} else {
+  menuPanel.appendChild(dirSection);
+}
+document.querySelectorAll('.dir-chip').forEach(btn => {
+  btn.onclick = () => {
+    applyDirection(btn.dataset.dir);
+    document.getElementById('menu-panel').classList.remove('open');
+    document.getElementById('menu-backdrop').classList.remove('open');
+  };
+});
+
+const savedDir = localStorage.getItem('trainerTree_dir') || 'down';
+applyDirection(savedDir);
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
