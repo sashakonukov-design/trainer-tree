@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>🌳 Древо навыков: Фитнес-тренер</title>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Древо тренера">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+  :root {
+    --bg: #0d1117; --bg2: #161b22; --bg3: #1c2128;
+    --border: #30363d; --text: #e6edf3; --text2: #c9d1d9;
+    --muted: #8b949e; --accent: #58a6ff; --yellow: #f0b90b;
+    --green: #3fb950; --red: #f85149;
+  }
+  body.light {
+    --bg: #f6f8fa; --bg2: #ffffff; --bg3: #f0f3f6;
+    --border: #d0d7de; --text: #1f2328; --text2: #32383f;
+    --muted: #656d76; --accent: #0969da; --yellow: #bf8700;
+    --green: #1a7f37; --red: #cf222e;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    overscroll-behavior: none;
+  }
+  #viewport {
+    position: fixed; inset: 0; overflow: hidden;
+    touch-action: none;
+    background: radial-gradient(circle at 30% 20%, var(--bg2) 0%, var(--bg) 60%);
+    cursor: grab; user-select: none;
+  }
+  #viewport.panning { cursor: grabbing; }
+  #world {
+    position: absolute; top: 0; left: 0;
+    transform-origin: 0 0; width: 2400px; height: 1050px;
+    will-change: transform;
+  }
+  svg#lines {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; overflow: visible;
+  }
+  .node {
+    position: absolute; transform: translate(-50%, -50%);
+    width: 140px; min-height: 58px; padding: 8px 10px;
+    border-radius: 12px; background: var(--bg2);
+    border: 2px solid var(--border); color: var(--muted);
+    font-size: 12px; text-align: center; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    line-height: 1.25; font-weight: 500;
+    transition: transform 0.15s, box-shadow 0.2s, border-color 0.2s, opacity 0.2s;
+    user-select: none;
+  }
+  .node:active { transform: translate(-50%, -50%) scale(0.97); }
+  .node.dim { opacity: 0.18; pointer-events: none; }
+  .node.available {
+    border-color: var(--accent); color: var(--text2);
+    background: color-mix(in srgb, var(--accent) 15%, var(--bg2));
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 50%, transparent); }
+    50%     { box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 80%, transparent); }
+  }
+  .node.unlocked {
+    background: linear-gradient(180deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 80%, black) 100%);
+    border-color: var(--accent); color: #fff;
+  }
+  .node.unlocked.key {
+    background: linear-gradient(180deg, var(--green) 0%, color-mix(in srgb, var(--green) 80%, black) 100%);
+    border-color: var(--green);
+  }
+  .node.unlocked.boss {
+    background: linear-gradient(180deg, var(--red) 0%, color-mix(in srgb, var(--red) 80%, black) 100%);
+    border-color: var(--red);
+  }
+  .node.boss.available {
+    border-color: var(--red); color: var(--red);
+    background: color-mix(in srgb, var(--red) 15%, var(--bg2));
+    animation: pulseBoss 2s infinite;
+  }
+  @keyframes pulseBoss {
+    0%,100% { box-shadow: 0 0 12px color-mix(in srgb, var(--red) 50%, transparent); }
+    50%     { box-shadow: 0 0 22px color-mix(in srgb, var(--red) 80%, transparent); }
+  }
+  .node.key.available {
+    border-color: var(--green); color: var(--green);
+    background: color-mix(in srgb, var(--green) 15%, var(--bg2));
+    animation: pulseKey 2s infinite;
+  }
+  @keyframes pulseKey {
+    0%,100% { box-shadow: 0 0 12px color-mix(in srgb, var(--green) 50%, transparent); }
+    50%     { box-shadow: 0 0 22px color-mix(in srgb, var(--green) 80%, transparent); }
+  }
+  .node.branch {
+    background: var(--bg3); border-color: var(--muted); color: var(--text);
+    font-weight: 700; font-size: 14px; width: 180px; min-height: 62px;
+  }
+  .node.start {
+    background: linear-gradient(180deg, var(--yellow) 0%, color-mix(in srgb, var(--yellow) 80%, black) 100%);
+    border-color: var(--yellow); color: #1a1a1a;
+    font-weight: 800; font-size: 14px; width: 170px; min-height: 62px;
+    box-shadow: 0 0 22px color-mix(in srgb, var(--yellow) 60%, transparent);
+  }
+  .node.recommended::after {
+    content: '★'; position: absolute; top: -8px; right: -8px;
+    background: var(--yellow); color: #000; width: 22px; height: 22px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; box-shadow: 0 0 8px var(--yellow);
+  }
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px;
+    display: flex; align-items: center; gap: 10px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 90%, transparent) 0%, transparent 100%);
+    z-index: 150; pointer-events: none;
+  }
+  #hud > * { pointer-events: auto; }
+  .hud-btn {
+    background: var(--bg2); border: 1px solid var(--border); color: var(--text);
+    width: 40px; height: 40px; border-radius: 10px;
+    font-size: 18px; cursor: pointer; display: flex;
+    align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .hud-btn:active { transform: scale(0.95); }
+  .hud-info {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 6px 12px;
+    font-size: 13px; display: flex; gap: 10px; align-items: center;
+    flex: 1; min-width: 0; overflow: hidden;
+  }
+  .hud-info b { color: var(--accent); font-size: 14px; }
+  .hud-info .rank { color: var(--yellow); font-weight: 700; }
+  .hud-info .label { color: var(--muted); font-size: 11px; }
+  #zoom {
+    position: fixed; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    display: flex; flex-direction: column; gap: 6px; z-index: 120;
+  }
+  #zoom button {
+    width: 42px; height: 42px; border-radius: 10px;
+    background: var(--bg2); border: 1px solid var(--border); color: var(--text);
+    font-size: 20px; cursor: pointer; display: flex;
+    align-items: center; justify-content: center;
+  }
+  #zoom button:active { transform: scale(0.95); }
+  .backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    z-index: 400;
+  }
+  .backdrop.open { opacity: 1; pointer-events: auto; }
+  #sheet {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: var(--bg2); border-top-left-radius: 18px; border-top-right-radius: 18px;
+    max-height: 82vh; transform: translateY(100%);
+    transition: transform 0.28s cubic-bezier(0.34, 1.2, 0.64, 1);
+    z-index: 500; display: flex; flex-direction: column;
+    box-shadow: 0 -8px 30px rgba(0,0,0,0.5);
+  }
+  #sheet.open { transform: translateY(0); }
+  @media (min-width: 768px) {
+    #sheet {
+      left: 50%; right: auto; width: 520px;
+      bottom: 20px; border-radius: 16px;
+      transform: translate(-50%, 120%);
+    }
+    #sheet.open { transform: translate(-50%, 0); }
+  }
+  .sheet-handle {
+    width: 40px; height: 4px; background: var(--border);
+    border-radius: 2px; margin: 10px auto 6px; flex-shrink: 0;
+  }
+  #sheet-content { overflow-y: auto; padding: 0 18px 20px; flex: 1; }
+  .sheet-title {
+    font-size: 17px; font-weight: 700; margin: 4px 0 6px; color: var(--text);
+    padding-right: 30px;
+  }
+  .sheet-desc { color: var(--muted); font-size: 13px; font-style: italic; margin-bottom: 10px; }
+  .sheet-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .badge {
+    padding: 3px 9px; border-radius: 8px; font-size: 11px; font-weight: 600;
+    background: var(--bg3); color: var(--muted);
+  }
+  .badge.xp { background: color-mix(in srgb, var(--accent) 20%, var(--bg3)); color: var(--accent); }
+  .badge.done { background: color-mix(in srgb, var(--green) 20%, var(--bg3)); color: var(--green); }
+  .badge.locked { background: color-mix(in srgb, var(--red) 20%, var(--bg3)); color: var(--red); }
+  .section-hdr {
+    color: var(--yellow); font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    margin: 14px 0 6px;
+  }
+  .details-list { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text2); line-height: 1.5; }
+  .details-list li { margin-bottom: 4px; }
+  .warn-list {
+    background: color-mix(in srgb, var(--red) 12%, transparent);
+    border-left: 3px solid var(--red); border-radius: 8px;
+    padding: 10px 12px; margin: 6px 0; font-size: 12.5px; color: var(--text2);
+    list-style: none; padding-left: 30px;
+  }
+  .warn-list li { margin-bottom: 4px; position: relative; }
+  .warn-list li::before { content: '⚠️'; position: absolute; left: -18px; }
+  .resource-list { margin: 0; padding-left: 0; list-style: none; font-size: 12.5px; color: var(--text2); }
+  .resource-list li { padding: 4px 0; border-bottom: 1px solid var(--border); }
+  .resource-list li:last-child { border-bottom: none; }
+  .resource-list li::before { content: '📖 '; }
+  .action-btn {
+    width: 100%; padding: 14px; border-radius: 12px;
+    background: var(--accent); color: #fff; border: none;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+    margin-top: 14px;
+  }
+  .action-btn:active { transform: scale(0.98); }
+  .action-btn.boss { background: var(--red); }
+  .action-btn.locked { background: var(--bg3); color: var(--muted); cursor: not-allowed; }
+  .action-btn.secondary {
+    background: var(--bg3); color: var(--text); margin-top: 8px;
+    font-weight: 500; font-size: 13px; padding: 10px;
+  }
+  .notes-area {
+    width: 100%; min-height: 70px; padding: 10px;
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--text); font-size: 13px;
+    font-family: inherit; resize: vertical; margin-top: 6px;
+  }
+  #quiz-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+    display: none; align-items: center; justify-content: center;
+    z-index: 600; padding: 16px;
+  }
+  #quiz-bg.open { display: flex; }
+  #quiz-modal {
+    background: var(--bg2); border-radius: 16px;
+    width: 100%; max-width: 520px; max-height: 90vh;
+    overflow-y: auto; padding: 20px; border: 1px solid var(--border);
+  }
+  .quiz-title { font-size: 17px; font-weight: 700; margin: 0 0 4px; color: var(--red); }
+  .quiz-sub { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
+  .q-item { margin-bottom: 18px; }
+  .q-text { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
+  .q-opt {
+    display: block; width: 100%; text-align: left;
+    padding: 11px 14px; margin-bottom: 6px;
+    background: var(--bg3); border: 2px solid var(--border);
+    border-radius: 10px; color: var(--text2);
+    font-size: 13px; cursor: pointer; font-family: inherit;
+  }
+  .q-opt:active { transform: scale(0.98); }
+  .q-opt.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, var(--bg3)); color: var(--text); }
+  .q-opt.correct { border-color: var(--green); background: color-mix(in srgb, var(--green) 15%, var(--bg3)); color: var(--green); }
+  .q-opt.wrong { border-color: var(--red); background: color-mix(in srgb, var(--red) 15%, var(--bg3)); color: var(--red); }
+  .quiz-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .quiz-actions button {
+    flex: 1; padding: 12px; border-radius: 10px;
+    border: none; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  #quiz-submit { background: var(--accent); color: #fff; }
+  #quiz-cancel { background: var(--bg3); color: var(--text); font-weight: 500; }
+  .quiz-feedback { font-size: 13px; margin-top: 10px; min-height: 20px; }
+  .quiz-feedback.ok { color: var(--green); }
+  .quiz-feedback.err { color: var(--red); }
+  #menu-panel {
+    position: fixed; top: 0; left: 0; bottom: 0;
+    width: min(320px, 85vw);
+    background: var(--bg2); border-right: 1px solid var(--border);
+    transform: translateX(-100%); transition: transform 0.25s;
+    z-index: 450; padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px 16px;
+    overflow-y: auto;
+  }
+  #menu-panel.open { transform: translateX(0); }
+  .menu-hdr { font-size: 16px; font-weight: 700; margin-bottom: 16px; color: var(--yellow); }
+  .menu-section { margin-bottom: 20px; }
+  .menu-section h4 {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--muted); margin: 0 0 8px; font-weight: 700;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    padding: 6px 12px; border-radius: 16px;
+    background: var(--bg3); border: 1px solid var(--border);
+    color: var(--text2); font-size: 12px; cursor: pointer;
+    font-family: inherit;
+  }
+  .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .menu-btn {
+    width: 100%; padding: 11px 14px; border-radius: 10px;
+    background: var(--bg3); border: 1px solid var(--border);
+    color: var(--text); font-size: 13px; cursor: pointer;
+    text-align: left; margin-bottom: 6px; font-family: inherit;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .menu-btn:active { transform: scale(0.98); }
+  .menu-btn.danger { color: var(--red); }
+  .profile-row { display: flex; gap: 6px; }
+  .profile-row .chip { flex: 1; text-align: center; }
+  #search-panel {
+    position: fixed; top: 0; left: 0; right: 0;
+    background: var(--bg2); padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px 12px;
+    transform: translateY(-110%); transition: transform 0.25s;
+    z-index: 470; border-bottom: 1px solid var(--border);
+    max-height: 60vh; display: flex; flex-direction: column;
+  }
+  #search-panel.open { transform: translateY(0); }
+  .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  #search-input {
+    flex: 1; padding: 10px 14px; border-radius: 10px;
+    background: var(--bg3); border: 1px solid var(--border);
+    color: var(--text); font-size: 14px; font-family: inherit;
+  }
+  #search-input:focus { outline: none; border-color: var(--accent); }
+  #search-close {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: var(--bg3); border: 1px solid var(--border);
+    color: var(--text); font-size: 16px; cursor: pointer;
+  }
+  #search-results { overflow-y: auto; flex: 1; }
+  .search-result {
+    padding: 10px 12px; border-radius: 8px;
+    background: var(--bg3); margin-bottom: 6px;
+    cursor: pointer; font-size: 13px;
+  }
+  .search-result:active { background: var(--border); }
+  .search-result .sr-title { color: var(--text); font-weight: 600; }
+  .search-result .sr-meta { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .search-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 20px; }
+  #toast {
+    position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 90px);
+    left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--bg3); border: 1px solid var(--border);
+    color: var(--text); padding: 10px 18px; border-radius: 10px;
+    font-size: 13px; opacity: 0; pointer-events: none;
+    transition: all 0.3s; z-index: 700; box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.ok { border-color: var(--green); color: var(--green); }
+  #toast.err { border-color: var(--red); color: var(--red); }
+  #levelup {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0.6);
+    background: linear-gradient(135deg, var(--yellow), #c9930a);
+    color: #000; padding: 22px 42px; border-radius: 16px;
+    font-size: 22px; font-weight: 800; opacity: 0;
+    pointer-events: none; text-align: center;
+    transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 800; box-shadow: 0 0 80px rgba(240,185,11,0.9);
+  }
+  #levelup.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+</style>
+</head>
+<body>
+
+<div id="viewport">
+  <div id="world">
+    <svg id="lines"></svg>
+  </div>
+</div>
+
+<div id="hud">
+  <button class="hud-btn" id="menuBtn">☰</button>
+  <div class="hud-info">
+    <span class="label">Lv.<b id="lvl">0</b></span>
+    <span class="label">XP <b id="xp">0</b></span>
+    <span class="rank" id="rank">Новичок</span>
+  </div>
+  <button class="hud-btn" id="searchBtn">🔍</button>
+</div>
+
+<div id="zoom">
+  <button id="zoomIn">+</button>
+  <button id="zoomOut">−</button>
+  <button id="zoomReset">⌂</button>
+</div>
+
+<div class="backdrop" id="bs-backdrop"></div>
+<div id="sheet">
+  <div class="sheet-handle"></div>
+  <div id="sheet-content"></div>
+</div>
+
+<div class="backdrop" id="menu-backdrop"></div>
+<div id="menu-panel">
+  <div class="menu-hdr">🌳 Древо тренера</div>
+  <div class="menu-section">
+    <h4>Профиль</h4>
+    <div class="profile-row">
+      <button class="chip" data-profile="A">A</button>
+      <button class="chip" data-profile="B">B</button>
+      <button class="chip" data-profile="C">C</button>
+    </div>
+  </div>
+  <div class="menu-section">
+    <h4>Фильтр</h4>
+    <div class="chips" id="filter-chips">
+      <button class="chip active" data-filter="all">Все</button>
+      <button class="chip" data-filter="key">★ Ключевые</button>
+      <button class="chip" data-filter="boss">▲ Боссы</button>
+      <button class="chip" data-filter="available">🔓 Доступные</button>
+      <button class="chip" data-filter="unlocked">✅ Изучено</button>
+      <button class="chip" data-filter="locked">🔒 Заблокировано</button>
+    </div>
+  </div>
+  <div class="menu-section">
+    <h4>Действия</h4>
+    <button class="menu-btn" id="themeBtn">🎨 Сменить тему</button>
+    <button class="menu-btn" id="exportBtn">💾 Экспорт прогресса</button>
+    <button class="menu-btn" id="importBtn">📥 Импорт прогресса</button>
+    <input type="file" id="importFile" accept=".json" style="display:none">
+    <button class="menu-btn danger" id="resetBtn">🔄 Сбросить профиль</button>
+  </div>
+</div>
+
+<div id="search-panel">
+  <div class="search-row">
+    <input id="search-input" placeholder="Поиск навыка..." autocomplete="off">
+    <button id="search-close">✕</button>
+  </div>
+  <div id="search-results"></div>
+</div>
+
+<div id="quiz-bg">
+  <div id="quiz-modal"></div>
+</div>
+
+<div id="toast"></div>
+<div id="levelup"></div>
+
+<script>
+const nodes = [
+  {id:'root',name:'🎮 ТРЕНЕР Lv.0',x:750,y:110,type:'start',xp:0,prereq:[],
+    desc:'Старт пути',details:['Определись, зачем тебе профессия','2–3 месяца личных тренировок + дневник','Базовые книги по анатомии и методике']},
+  {id:'b1',name:'🦴 ТЕЛО И СИЛА',x:250,y:190,type:'branch',xp:0,prereq:['root'],
+    desc:'Анатомия, биомеханика, техника',details:['Как тело двигается','Безопасность прежде всего']},
+  {id:'b2',name:'⚡ НАГРУЗКА И ПИТАНИЕ',x:750,y:190,type:'branch',xp:0,prereq:['root'],
+    desc:'Физиология, программирование, питание',details:['Как тело адаптируется','Как строить программы']},
+  {id:'b3',name:'🧠 ЛЮДИ И БИЗНЕС',x:1250,y:190,type:'branch',xp:0,prereq:['root'],
+    desc:'Психология, сервис, бизнес',details:['Коммуникация и предпринимательство']},
+  {id:'h',name:'🩺 ЗДОРОВЬЕ И ОСОБЫЕ ГРУППЫ',x:1740,y:190,type:'branch',xp:0,prereq:['root'],
+    desc:'Работа с клиентами с заболеваниями',details:['Тренер не лечит, а адаптирует и направляет']},
+
+  {id:'a1',name:'Анатомия 101',x:250,y:270,type:'skill',xp:20,prereq:['b1'],
+    desc:'Кости, мышцы, суставы, плоскости',
+    details:['Кости скелета и суставы','Крупные мышцы','3 плоскости движения','Типы сокращения','Анатомическая терминология'],
+    resources:['Книга: «Анатомия силовых упражнений» (Ф. Делавье)','Khan Academy: Musculoskeletal system']},
+  {id:'a2',name:'Биомеханика',x:250,y:360,type:'skill',xp:25,prereq:['a1'],
+    desc:'Рычаги, стабильность, паттерны',
+    details:['Типы рычагов в теле','Центр масс и баланс','Стабильность суставов','Паттерны движения','Влияние подвижности на технику']},
+  {id:'a3',name:'Функциональная анатомия',x:70,y:450,type:'skill',xp:25,prereq:['a2'],
+    desc:'Какие мышцы включаются в упражнениях',
+    details:['Присед — квадрицепс, ягодичные, кор','Жим лёжа — грудь, трицепс, дельта','Становая — задняя цепь','Тяга верхнего блока — широчайшие','Уметь по упражнению назвать мышцы']},
+  {id:'a4',name:'Оценка движения',x:430,y:450,type:'skill',xp:25,prereq:['a2'],
+    desc:'Скрининги: присед, наклон, жим',
+    details:['Базовый скрининг: приседание с поднятыми руками, наклон','Тест мобильности плеча и ТБС','Что смотреть: боль, компенсации, асимметрия','Фиксация: фото/видео + заметки','Красные флаги: острая боль, отёк → к врачу']},
+  {id:'a5',name:'★ Техника базовых упражнений',x:250,y:540,type:'key',xp:40,prereq:['a1'],
+    desc:'Присед, жим, тяга, становая',
+    details:['Присед со штангой: постановка, хват, спина, глубина','Жим лёжа: лопатки, мост, траектория','Становая: классика и сумо','Тяга в наклоне и подтягивания','Жим стоя и армейский жим','Уметь сам выполнять и объяснять'],
+    resources:['Книга: «Starting Strength» (М. Риппетто)','YouTube: Jeff Nippard, Athlean-X']},
+  {id:'a6',name:'Страховка и споттинг',x:70,y:630,type:'skill',xp:25,prereq:['a5'],
+    desc:'Безопасность на тренировке',
+    details:['Страховка жима лёжа','Страховка при приседе','Как падать со штанги / бросать гантели','Где страховка обязательна','Правила зала: замки, стойки, зона']},
+  {id:'a7',name:'Прогрессия и регрессия',x:430,y:630,type:'skill',xp:25,prereq:['a5'],
+    desc:'Как усложнять и упрощать',
+    details:['Линейная прогрессия: +вес, +повторы, +подходы','Прогрессия через технику: амплитуда, темп, пауза','Регрессии: гантели, резинки, опора, частичная амплитуда','Как упростить, а не бросить','Примеры для приседа, отжиманий, подтягиваний']},
+  {id:'safe',name:'▲ БЕЗОПАСНОСТЬ: красные флаги',x:250,y:720,type:'boss',xp:50,prereq:['a5'],
+    desc:'ГЕЙТ до клиентов. Боль → к врачу',
+    details:['Красные флаги: боль, онемение, головокружение, боль в груди','Что делать при флаге: стоп, успокоить, к врачу','Анкета здоровья (PAR-Q)','Когда продолжать, когда нет','Как говорить «стоп» без паники'],
+    warnings:['Не игнорируй жалобы на боль в груди','Не «продавливай» клиента через боль','Не ставь диагнозы'],
+    resources:['PAR-Q+ (официальный опросник ACSM)']},
+  {id:'s1',name:'Меддопуск и анкета',x:70,y:810,type:'skill',xp:20,prereq:['safe'],
+    desc:'Что спрашивать до старта',
+    details:['Анкета: травмы, операции, болезни, лекарства','PAR-Q и русская адаптация','Когда просить справку','152-ФЗ о персданных','Что делать, если клиент скрыл травму']},
+  {id:'s2',name:'Протоколы при травме',x:250,y:810,type:'skill',xp:20,prereq:['safe'],
+    desc:'Обморок, травма, конфликт',
+    details:['Обморок: положить, поднять ноги, скорая','Травма: остановить, обездвижить, к врачу','Аптечка зала','Конфликт / домогательства','Куда звонить: 112, администратор']},
+  {id:'s3',name:'Границы → к врачу',x:430,y:810,type:'skill',xp:20,prereq:['safe'],
+    desc:'Тренер не врач',
+    details:['Не ставить диагнозы и не лечить','Можно: упражнения, нагрузка, направить','Нельзя: «вправить», «вылечить грыжу»','Формула: «Я не врач, но рекомендую к …»','Список: ортопед, невролог, кардиолог, диетолог']},
+
+  {id:'p1',name:'Физиология нагрузки',x:750,y:270,type:'skill',xp:20,prereq:['b2'],
+    desc:'Энергосистемы, адаптация',
+    details:['Три энергосистемы','Суперкомпенсация и отдых','Адаптация: сила, гипертрофия, выносливость','Восстановление: сон, питание, стресс','Почему «больше = лучше» не работает']},
+  {id:'p2',name:'Пульс, зоны ЧСС, RPE',x:570,y:360,type:'skill',xp:20,prereq:['p1'],
+    desc:'Контроль интенсивности',
+    details:['Максимальная ЧСС: 220-возраст и ограничения','5 пульсовых зон','Шкала RPE 1–10','Разговорный тест','Подбор интенсивности под цель']},
+  {id:'p3',name:'Периодизация',x:930,y:360,type:'skill',xp:25,prereq:['p1'],
+    desc:'Макро/мезо/микроциклы',
+    details:['Макроцикл: год','Мезоцикл: 4–8 недель','Микроцикл: неделя','Линейная, блочная, волновая','Цикл под цель: похудение, сила, масса, здоровье']},
+  {id:'p4',name:'★ Программирование',x:930,y:450,type:'key',xp:40,prereq:['p3'],
+    desc:'Объём, интенсивность, частота',
+    details:['Объём: подходы × повторы × вес','Интенсивность: % 1ПМ и RPE','Частота на группу мышц','Принцип перегрузки','Шаблоны: 3×10, 5×5, фуллбади, сплит','Программа на 4–8 недель'],
+    resources:['Renaissance Periodization','Scientific Principles of Strength Training']},
+  {id:'n1',name:'База питания',x:570,y:450,type:'skill',xp:20,prereq:['p1'],
+    desc:'Калории, БЖУ, вода, клетчатка',
+    details:['Калория и энергобаланс','Белки, жиры, углеводы','Вода, клетчатка, микронутриенты','Как считать калории','Мифы: «углеводы после 18», «детокс»']},
+  {id:'n2',name:'★ Энергобаланс',x:570,y:540,type:'key',xp:40,prereq:['n1'],
+    desc:'Дефицит/профицит, темп изменений',
+    details:['Стартовая калорийность (Mifflin-St Jeor)','Темп: 0.5–1% веса в неделю','Почему большой дефицит — плохо','Рефиды, диет-брейки','Коррекция по факту','Плато']},
+  {id:'n3',name:'Поведенческие привычки',x:570,y:630,type:'skill',xp:20,prereq:['n2'],
+    desc:'Система, а не диета',
+    details:['Почему диеты не работают в долгую','Привычки: шаги, триггеры, среда','Дневник, план, поддержка','Срывы без чувства вины','Система: расписание, закупки, meal prep','Не превращаться в «диетолога-любителя»']},
+  {id:'nb',name:'▲ Границы: не врач/диетолог',x:930,y:540,type:'boss',xp:50,prereq:['n1'],
+    desc:'Не лечить РПП и лечебные диеты',
+    details:['Не назначать лечебные диеты','Красные флаги РПП','Куда направлять: диетолог, эндокринолог, психотерапевт','Формула: «Я даю общие рекомендации»','Что можно о питании: база, привычки','Что нельзя: «убери углеводы»'],
+    warnings:['Не назначай лечебные диеты при диабете','Не работай с РПП как тренер','Не обещай «вылечить»']},
+  {id:'n4',name:'Не лечить РПП',x:930,y:630,type:'skill',xp:20,prereq:['nb'],
+    desc:'Направлять к специалисту',
+    details:['Распознать РПП на ранней стадии','Нельзя «просто похудеть» при РПП','Разговор без осуждения','Контакты специалистов в городе','Если клиент отказывается','Ты не психотерапевт']},
+  {id:'sn',name:'Спортивное питание',x:750,y:720,type:'skill',xp:40,prereq:['n2'],
+    desc:'Протеин, креатин, кофеин',
+    details:['База с доказанной эффективностью: креатин, протеин, кофеин','Дозировки: креатин 3–5 г/сут, кофеин 3–6 мг/кг','Границы: не назначать при болезнях, беременности, детям','Куда направлять: диетолог, спортивный врач','Мифы: BCAA, глутамин, жиросжигатели'],
+    warnings:['Не назначай добавки при болезнях','Не обещай «жиросжигание» и «набор массы»','Не работай с детьми и беременными без врача']},
+
+  {id:'c1',name:'Психология коммуникации',x:1250,y:270,type:'skill',xp:20,prereq:['b3'],
+    desc:'Цели, страхи, ограничения',
+    details:['Открытые вопросы без осуждения','Настоящая цель клиента','Страхи: «боюсь зала», «боюсь стать как мужик»','Ограничения: время, деньги, здоровье','Доверие с первых минут']},
+  {id:'c2',name:'Активное слушание',x:1070,y:360,type:'skill',xp:20,prereq:['c1'],
+    desc:'Слышать, а не транслировать',
+    details:['Пересказ, уточнение, отражение чувств','Не перебивать и не давать советы раньше','Молчание и сопротивление','Открытые vs закрытые вопросы','Практика: 10 минут слушаешь — пересказываешь']},
+  {id:'c3',name:'Мотивация и цели',x:1250,y:360,type:'skill',xp:20,prereq:['c1'],
+    desc:'Внутренняя и внешняя мотивация',
+    details:['Внутренняя vs внешняя мотивация','Самодетерминация: автономия, компетентность, связанность','SMART-цели','Поддержка без давления','Что делать, когда клиент «сдулся»','Не путать мотивацию с манипуляцией']},
+  {id:'c4',name:'Работа с возражениями',x:1430,y:360,type:'skill',xp:20,prereq:['c1'],
+    desc:'«Нет времени», «боюсь зала»',
+    details:['Дорого, нет времени, страшно, «уже пробовал»','Выслушать → согласиться с чувством → уточнить → предложить','Не спорить и не давить','Продажа без манипуляций','Когда сказать «тебе пока не ко мне»']},
+  {id:'k1',name:'★ Клиентский сервис',x:1250,y:450,type:'key',xp:40,prereq:['c1','safe'],
+    desc:'Гейт: сначала безопасность',
+    details:['Первый контакт: знакомство, доверие, границы','Структура пробной тренировки','Объяснять, а не дрессировать','Документация: дневник, замеры, заметки','Обратная связь: хвалить, корректировать','Удержание: план, напоминания, отчёты']},
+  {id:'k2',name:'★ Диагностика клиента',x:1070,y:540,type:'key',xp:40,prereq:['k1'],
+    desc:'Цель, опыт, ограничения',
+    details:['Анкета + интервью: цель, опыт, травмы, сон, стресс','Замеры: вес, рост, обхваты, фото','Функциональные тесты','Измеримая цель на 8–12 недель','Что не спрашивать и как не нарушать границы']},
+  {id:'k3',name:'Первая тренировка',x:1250,y:540,type:'skill',xp:25,prereq:['k1'],
+    desc:'Впечатление и безопасность',
+    details:['Разминка: суставная, динамическая, 5–10 мин','Основная часть: 4–6 упражнений, техника важнее веса','Заминка: растяжка, дыхание, обратная связь','Закончить так, чтобы клиент вернулся','Что записать после тренировки','Если клиенту плохо — стоп, оценить, врач']},
+  {id:'k4',name:'Воронка: пробная → пакет',x:1430,y:540,type:'skill',xp:25,prereq:['k1'],
+    desc:'Знакомство → пробная → продажа',
+    details:['Контакт → пробная → разбор → пакет','Презентация пакета без давления','Цены: пробная, разовая, 4/8/12, месяц','Работа с отказом','После продажи: договор, расписание, чат','Считать конверсию и улучшать']},
+  {id:'sc',name:'Научная грамотность',x:1070,y:630,type:'skill',xp:30,prereq:['k1'],
+    desc:'Читать исследования, не верить мифам',
+    details:['Как читать абстракт и выводы','RCT — простыми словами','Выборка, контроль, значимость','PubMed, Google Scholar, Cochrane','Мифы: «углеводы толстят», «детокс»','Наука vs инфоцыганство'],
+    resources:['PubMed (pubmed.ncbi.nlm.nih.gov)','Обзоры Cochrane']},
+  {id:'sc1',name:'Супервизия кейсов',x:1070,y:720,type:'skill',xp:30,prereq:['sc'],
+    desc:'Разбор с опытным тренером',
+    details:['Что такое супервизия','Как найти супервизора','Формат: разбор, вопросы, обратная связь','Что приносить: дневник, видео, замеры','Как применять и не обижаться','Регулярность: раз в 2–4 недели']},
+  {id:'bz',name:'Бизнес: договор, ИП, цены, контент',x:1430,y:630,type:'skill',xp:40,prereq:['k1'],
+    desc:'Юридика, ценообразование, соцсети',
+    details:['Самозанятость / ИП / работа в клубе','Договор: услуги, оплата, отмена, ответственность','Страхование ответственности','Ценообразование и пакеты','Контент: кейсы, видео, доверие','Онлайн-формат: Zoom, приложения, оплата','Налоги и отчётность — база']},
+  {id:'online',name:'Онлайн-тренерство',x:1430,y:720,type:'skill',xp:50,prereq:['k1'],
+    desc:'Zoom, приложения и переписка',
+    details:['Формат: Zoom, TrueCoach, Trainerize, мессенджеры','Видеоанализ техники: ракурсы, обратная связь','Программы в PDF/приложениях','Оплата: эквайринг, регулярные платежи, оферта','Документооборот: согласие, договор','Границы экрана и технические проблемы','Удержание: чек-ины, чаты, отчёты'],
+    resources:['TrueCoach, Trainerize — примеры платформ','Вебинары по онлайн-коучингу']},
+
+  {id:'h0',name:'Общие принципы адаптации',x:1740,y:290,type:'skill',xp:40,prereq:['safe'],
+    desc:'Фундамент: не диагноз, а человек',
+    details:['«Сохрани цель — измени маршрут»: положение, оборудование, амплитуда, темп','Медицинский допуск и параметры врача','Фреймворк: цель → риск → компетенция → поддержка','Документация: SOAP-заметки, факты без диагнозов','Терминология: «клиент с диабетом», а не «диабетик»'],
+    warnings:['Не работай с заболеванием без допуска врача','Не ставь диагноз и не назначай лечение']},
+  {id:'h1',name:'Сердечно-сосудистые',x:1580,y:390,type:'skill',xp:50,prereq:['h0'],
+    desc:'Гипертония, ИБС, после инфаркта',
+    details:['Гипертония: аэробика + силовая, 150 мин/нед','После инфаркта: ходьба 5–10 мин → 30 мин, силовые на тренажёрах','Бета-блокаторы и диуретики: пульс, давление, постуральная гипотензия','Красные флаги: боль в груди, одышка, аритмия','RPE предпочтительнее пульса на препаратах'],
+    warnings:['Не работай без разрешения кардиолога','Не игнорируй боль в груди','Не давай высокоинтенсивные интервалы без допуска']},
+  {id:'h2',name:'Метаболические',x:1740,y:390,type:'skill',xp:50,prereq:['h0'],
+    desc:'Диабет 2 типа, ожирение',
+    details:['Диабет 2 типа: аэробика ≥150 мин/нед + силовые 2–3/нед','Гипогликемия: дрожь, потливость, спутанность → быстрые углеводы','Ожирение: низкоударная аэробика, без бега и прыжков','Суставы: исключить prone/supine при выраженном ожирении','Психология: без осуждения, фокус на привычках'],
+    warnings:['Не работай без контроля глюкозы','Не давай высокоинтенсивные интервалы при неконтролируемом диабете','Не фокусируйся только на весе']},
+  {id:'h3',name:'Опорно-двигательный аппарат',x:1900,y:390,type:'skill',xp:50,prereq:['h0'],
+    desc:'Остеохондроз, грыжи, артриты',
+    details:['Острая фаза: только ЛФК под контролем врача','Стабильная фаза: корсет, нейтральная спина, без осевой нагрузки','Артриты: низкая ударная, безболезненная амплитуда','Красные флаги: острая боль, онемение, «прострелы»','Тренер не «вправляет» и не лечит грыжу'],
+    warnings:['Не работай в острой фазе','Не «вправляй» позвоночник','Не давай осевую нагрузку при грыже']},
+  {id:'h4',name:'Онкология: реабилитация',x:1580,y:490,type:'skill',xp:60,prereq:['h0'],
+    desc:'До, во время и после лечения',
+    details:['Движение безопасно на разных этапах','Аэробика + силовые + баланс, интенсивность от низкой','Контроль симптомов: усталость, тошнота, боль','Красные флаги: лихорадка, одышка, кровотечение, слабость','Страх движения после лечения'],
+    warnings:['Не работай без допуска онколога','Не игнорируй симптомы','Не давай высокие нагрузки во время терапии без разрешения']},
+  {id:'h5',name:'Респираторные',x:1740,y:490,type:'skill',xp:40,prereq:['h0'],
+    desc:'Астма, ХОБЛ',
+    details:['Удлинённая разминка (15 мин) и заминка','Дыхание через нос, контроль темпа','План при приступе: стоп, ингалятор, скорая','Среда: температура, вентиляция, триггеры'],
+    warnings:['Не работай в холодном сухом воздухе при астме','Не игнорируй приступ','Не давай высокоинтенсивные интервалы без допуска']},
+  {id:'h6',name:'Почки: ХБП',x:1900,y:490,type:'skill',xp:40,prereq:['h0'],
+    desc:'Хроническая болезнь почек',
+    details:['Аэробика: длительность > интенсивность','Силовые: лёгкое сопротивление, больше повторов','≥150 мин/нед умеренной активности','Гидратация в пределах ограничений врача','Красные флаги: головокружение, обморок, одышка'],
+    warnings:['Не работай без допуска нефролога','Не нарушай питьевой режим']},
+  {id:'h7',name:'Неврология',x:1580,y:590,type:'skill',xp:50,prereq:['h0'],
+    desc:'РС, болезнь Паркинсона',
+    details:['РС: короткие интервалы, контроль перегрева','Паркинсон: баланс, походка, двойные задачи, безопасность падений','Адаптация: поддержка туловища, вспомогательные средства','Межпрофессиональное взаимодействие'],
+    warnings:['Не работай без допуска невролога','Не игнорируй усталость','Не давай упражнения с высоким риском падений']},
+  {id:'h8',name:'Беременность и послеродовой',x:1740,y:590,type:'skill',xp:60,prereq:['h0'],
+    desc:'Тренировки до, во время и после',
+    details:['Движение безопасно, но с ограничениями по триместрам','1 триместр: без перегрева, контроль пульса, без упражнений на животе','2-3 триместр: с опорой, не лежать на спине после 16 нед, не натуживаться','Диастаз: тест, адаптация, направление к специалисту','Тазовое дно: Кегеля, без чрезмерного давления','Послеродовой: старт после разрешения врача','Красные флаги: боль, кровотечения, головокружение, отёк ног'],
+    warnings:['Не работай без разрешения врача','Не давай упражнения на животе','Не игнорируй диастаз','Не работай с послеродовыми без допуска']},
+  {id:'h9',name:'Пожилые клиенты 55+',x:1900,y:590,type:'skill',xp:50,prereq:['h0'],
+    desc:'Саркопения, падения, остеопороз',
+    details:['Саркопения: силовые 2–3/нед на крупные группы','Остеопороз: без резких сгибаний, скручиваний, ударных','Профилактика падений: баланс, ходьба, тай-чи, одна нога','Суставы: безболезненная амплитуда','Психология: страх движения, потеря самостоятельности','Лекарства: пульс, давление, постуральная гипотензия','Красные флаги: боль в груди, головокружение, потеря равновесия'],
+    warnings:['Не давай ударные нагрузки при остеопорозе','Не игнорируй головокружение','Не работай без допуска при тяжёлых состояниях']},
+  {id:'hboss',name:'▲ ГРАНИЦЫ ПРИ ЗАБОЛЕВАНИЯХ',x:1740,y:700,type:'boss',xp:80,prereq:['h1','h2','h3','h4','h5','h6','h7','h8','h9'],
+    desc:'Финальный гейт ветки: тренер не врач',
+    details:['Не ставить диагноз, не назначать лечение и лечебные диеты','Не проводить реабилитацию — работать после выписки или параллельно','Формула: «Я не врач, но рекомендую к …»','Документировать факты, а не медицинские выводы','Решение о допуске — за врачом'],
+    warnings:['Не заменяй врача','Не назначай лечебные диеты','Не проводи реабилитацию самостоятельно','Не работай с онкологией без допуска']},
+
+  {id:'boss1',name:'▲ Первый платный клиент',x:1430,y:830,type:'boss',xp:80,prereq:['k1','k3'],
+    desc:'Диагностика → пробная → пакет',
+    details:['Полный цикл: знакомство → диагностика → пробная → предложение','Оплата и договор','Первый месяц и обратная связь','Кейс: цель, замеры, результат, отзыв','Разбор с супервизором'],
+    warnings:['Не бери клиента без договора','Не обещай результат, который не можешь гарантировать']},
+  {id:'boss2',name:'▲ Сертификация',x:750,y:830,type:'boss',xp:100,prereq:['p4','a5'],
+    desc:'Теория + практика + безопасность',
+    details:['Аккредитованный курс (учитывай требования в РФ)','Теория: анатомия, физиология, методика, безопасность','Практика: показ техники, проведение тренировки','Экзамен по безопасности и границам','Сертификат в портфолио'],
+    warnings:['Не покупай сертификат без экзамена','Не предъявляй сертификат без реальных знаний']},
+  {id:'fin',name:'▲ Наставничество → своя методика',x:1070,y:830,type:'boss',xp:150,prereq:['sc1'],
+    desc:'Финальный босс. Своя школа',
+    details:['Обучить стажёра: теория + практика + супервизия','Своя методика: принципы, подход, ниша','Команда или мини-школа','Юридика: договоры, налоги, страховка','Публичные выступления, контент, бренд','Передавать знание так, чтобы работало без тебя']}
+];
+
+const QUIZZES = {
+  safe: {questions:[
+    {q:'Клиент жалуется на острую боль в груди во время тренировки. Что делаешь?',options:['Продолжаю тренировку','Немедленно останавливаю, успокаиваю, вызываю скорую','Даю воды и продолжаю'],correct:1},
+    {q:'Что такое PAR-Q?',options:['Название упражнения','Опросник готовности к физической нагрузке','Вид растяжки'],correct:1},
+    {q:'Клиент говорит: «Закружилась голова, но всё нормально». Что делаешь?',options:['Продолжаю тренировку','Останавливаю, оцениваю, при необходимости вызываю врача','Даю воды и продолжаю'],correct:1}
+  ]},
+  nb: {questions:[
+    {q:'Клиент с диабетом 2 типа просит расписать лечебную диету. Твои действия?',options:['Распишу, я знаю базу','Направляю к диетологу, даю общие рекомендации по режиму','Скажу, что диета не нужна'],correct:1},
+    {q:'Красный флаг РПП — это...',options:['Клиент любит считать калории','Страх еды, вызывание рвоты, резкая потеря веса','Клиент хочет похудеть'],correct:1}
+  ]},
+  hboss: {questions:[
+    {q:'Клиент с грыжей в острой фазе просит программу. Что делаешь?',options:['Даю ЛФК','Направляю к врачу, не работаю в острой фазе','Даю планку'],correct:1},
+    {q:'Клиент после инфаркта. Когда можно начинать тренировки?',options:['Сразу после выписки','После разрешения врача и по его параметрам','Никогда'],correct:1},
+    {q:'Что тренер НЕ делает?',options:['Адаптирует нагрузку','Назначает лечебные диеты','Направляет к врачу'],correct:1}
+  ]},
+  boss1: {questions:[
+    {q:'Что должно быть разблокировано до первого платного клиента?',options:['Только ★ Техника','▲ Безопасность и ★ Клиентский сервис','Ничего'],correct:1},
+    {q:'Что входит в договор с клиентом?',options:['Только цена','Услуги, оплата, отмена, ответственность','Ничего'],correct:1}
+  ]},
+  boss2: {questions:[
+    {q:'Что даёт сертификация?',options:['Значок в соцсетях','Подтверждение компетенций и допуск к работе','Ничего'],correct:1},
+    {q:'Что должно быть изучено до сертификации?',options:['Только анатомия','База + методика + безопасность','Только программы'],correct:1}
+  ]},
+  fin: {questions:[
+    {q:'Что такое наставничество?',options:['Обучение стажёра + супервизия','Публикация в соцсетях','Ничего'],correct:0},
+    {q:'Что нужно для «своей методики»?',options:['Только сертификат','Принципы, подход, ниша, кейсы','Только название'],correct:1}
+  ]}
+};
+
+const RANKS = ['Новичок','Помощник','Стажёр','Сертифицированный','Специалист','Эксперт','Мастер','Гранд-мастер'];
+const LEVEL_XP = 200;
+const AUTO = ['root','b1','b2','b3','h'];
+const PROFILES = ['A','B','C'];
+
+const state = {
+  profile: 'A',
+  theme: 'dark',
+  filter: 'all',
+  data: {
+    A: { unlocked: new Set(AUTO), xp: 0, notes: {} },
+    B: { unlocked: new Set(AUTO), xp: 0, notes: {} },
+    C: { unlocked: new Set(AUTO), xp: 0, notes: {} }
+  }
+};
+
+let zoom = 0.5, panX = 0, panY = 0;
+let bounds = null;
+let minZoom = 0.15;
+const MAX_ZOOM = 3;
+let currentSheetNode = null;
+let currentQuiz = null;
+
+function saveAll() {
+  try {
+    const d = { profile: state.profile, theme: state.theme, profiles: {} };
+    PROFILES.forEach(p => {
+      d.profiles[p] = {
+        unlocked: [...state.data[p].unlocked],
+        xp: state.data[p].xp,
+        notes: state.data[p].notes
+      };
+    });
+    localStorage.setItem('trainerTree_v4', JSON.stringify(d));
+  } catch(e) {}
+}
+
+function loadAll() {
+  try {
+    const raw = localStorage.getItem('trainerTree_v4');
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d.profile) state.profile = d.profile;
+    if (d.theme) state.theme = d.theme;
+    if (d.profiles) {
+      PROFILES.forEach(p => {
+        if (d.profiles[p]) {
+          state.data[p].unlocked = new Set([...AUTO, ...(d.profiles[p].unlocked || [])]);
+          state.data[p].xp = d.profiles[p].xp || 0;
+          state.data[p].notes = d.profiles[p].notes || {};
+        }
+      });
+    }
+  } catch(e) {}
+}
+
+function cur() { return state.data[state.profile]; }
+function level() { return Math.floor(cur().xp / LEVEL_XP); }
+function rank() { return RANKS[Math.min(level(), RANKS.length - 1)]; }
+
+function isAvailable(node) {
+  if (node.type === 'branch' || node.type === 'start') return false;
+  if (cur().unlocked.has(node.id)) return false;
+  return node.prereq.every(p => cur().unlocked.has(p));
+}
+
+function getRecommended() {
+  const avail = nodes.filter(n => isAvailable(n));
+  avail.sort((a,b) => {
+    const pa = a.type === 'boss' ? 0 : a.type === 'key' ? 1 : 2;
+    const pb = b.type === 'boss' ? 0 : b.type === 'key' ? 1 : 2;
+    if (pa !== pb) return pa - pb;
+    return a.prereq.length - b.prereq.length;
+  });
+  return avail.slice(0, 3).map(n => n.id);
+}
+
+function matchesFilter(node) {
+  if (state.filter === 'all') return true;
+  if (state.filter === 'key') return node.type === 'key';
+  if (state.filter === 'boss') return node.type === 'boss';
+  if (state.filter === 'available') return isAvailable(node);
+  if (state.filter === 'unlocked') return cur().unlocked.has(node.id);
+  if (state.filter === 'locked') return !cur().unlocked.has(node.id) && !isAvailable(node);
+  return true;
+}
+
+const viewport = document.getElementById('viewport');
+const world = document.getElementById('world');
+
+function computeBounds() {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const halfW = 100, halfH = 45;
+  nodes.forEach(n => {
+    if (n.x - halfW < minX) minX = n.x - halfW;
+    if (n.x + halfW > maxX) maxX = n.x + halfW;
+    if (n.y - halfH < minY) minY = n.y - halfH;
+    if (n.y + halfH > maxY) maxY = n.y + halfH;
+  });
+  bounds = {
+    minX: minX - 30, minY: minY - 30,
+    maxX: maxX + 30, maxY: maxY + 30
+  };
+  updateZoomLimits();
+}
+
+function updateZoomLimits() {
+  if (!bounds) return;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const cw = bounds.maxX - bounds.minX;
+  const ch = bounds.maxY - bounds.minY;
+  const fitZoom = Math.min(vw / cw, vh / ch);
+  minZoom = Math.max(0.1, Math.min(1.5, fitZoom * 0.95));
+}
+
+function clampPan() {
+  if (!bounds) return;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const cw = (bounds.maxX - bounds.minX) * zoom;
+  const ch = (bounds.maxY - bounds.minY) * zoom;
+
+  if (cw <= vw) {
+    panX = (vw - cw) / 2 - bounds.minX * zoom;
+  } else {
+    const lowerX = vw - bounds.maxX * zoom;
+    const upperX = -bounds.minX * zoom;
+    panX = Math.max(lowerX, Math.min(upperX, panX));
+  }
+
+  if (ch <= vh) {
+    panY = (vh - ch) / 2 - bounds.minY * zoom;
+  } else {
+    const lowerY = vh - bounds.maxY * zoom;
+    const upperY = -bounds.minY * zoom;
+    panY = Math.max(lowerY, Math.min(upperY, panY));
+  }
+}
+
+function applyTransform() {
+  clampPan();
+  world.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+}
+
+function initialFit() {
+  if (!bounds) return;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const cw = bounds.maxX - bounds.minX;
+  const ch = bounds.maxY - bounds.minY;
+  const fitZoom = Math.min(vw / cw, vh / ch) * 0.95;
+  if (fitZoom >= 0.4) {
+    zoom = Math.max(minZoom, Math.min(MAX_ZOOM, fitZoom));
+    panX = (vw - cw * zoom) / 2 - bounds.minX * zoom;
+    panY = (vh - ch * zoom) / 2 - bounds.minY * zoom;
+  } else {
+    zoom = 0.4;
+    const root = nodes.find(n => n.id === 'root');
+    panX = vw / 2 - root.x * zoom;
+    panY = vh / 2 - root.y * zoom;
+  }
+  applyTransform();
+}
+
+function zoomAround(factor, cx, cy) {
+  const newZoom = Math.max(minZoom, Math.min(MAX_ZOOM, zoom * factor));
+  if (newZoom === zoom) return;
+  const worldX = (cx - panX) / zoom;
+  const worldY = (cy - panY) / zoom;
+  zoom = newZoom;
+  panX = cx - worldX * zoom;
+  panY = cy - worldY * zoom;
+  applyTransform();
+}
+
+let isPanning = false, panStartX = 0, panStartY = 0, panInitX = 0, panInitY = 0, panMoved = 0;
+let pinch = null;
+
+viewport.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch' && e.isPrimary === false) return;
+  isPanning = true;
+  panMoved = 0;
+  panStartX = e.clientX; panStartY = e.clientY;
+  panInitX = panX; panInitY = panY;
+  viewport.classList.add('panning');
+});
+viewport.addEventListener('pointermove', (e) => {
+  if (!isPanning || pinch) return;
+  const dx = e.clientX - panStartX;
+  const dy = e.clientY - panStartY;
+  panMoved = Math.max(panMoved, Math.abs(dx) + Math.abs(dy));
+  panX = panInitX + dx;
+  panY = panInitY + dy;
+  applyTransform();
+});
+viewport.addEventListener('pointerup', () => {
+  isPanning = false;
+  viewport.classList.remove('panning');
+});
+viewport.addEventListener('pointercancel', () => {
+  isPanning = false;
+  viewport.classList.remove('panning');
+});
+
+viewport.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2) {
+    e.preventDefault();
+    const t1 = e.touches[0], t2 = e.touches[1];
+    pinch = {
+      dist: Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY),
+      zoom: zoom,
+      cx: (t1.clientX + t2.clientX) / 2,
+      cy: (t1.clientY + t2.clientY) / 2
+    };
+    isPanning = false;
+  }
+}, {passive: false});
+
+viewport.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 2 && pinch) {
+    e.preventDefault();
+    const t1 = e.touches[0], t2 = e.touches[1];
+    const newDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    const factor = newDist / pinch.dist;
+    const newZoom = Math.max(minZoom, Math.min(MAX_ZOOM, pinch.zoom * factor));
+    const cx = (t1.clientX + t2.clientX) / 2;
+    const cy = (t1.clientY + t2.clientY) / 2;
+    const worldX = (pinch.cx - panX) / zoom;
+    const worldY = (pinch.cy - panY) / zoom;
+    zoom = newZoom;
+    panX = cx - worldX * zoom;
+    panY = cy - worldY * zoom;
+    applyTransform();
+  }
+}, {passive: false});
+
+viewport.addEventListener('touchend', (e) => {
+  if (e.touches.length < 2) pinch = null;
+});
+
+viewport.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.1 : 0.9;
+  zoomAround(factor, e.clientX, e.clientY);
+}, {passive: false});
+
+document.getElementById('zoomIn').onclick = () => zoomAround(1.3, window.innerWidth/2, window.innerHeight/2);
+document.getElementById('zoomOut').onclick = () => zoomAround(0.77, window.innerWidth/2, window.innerHeight/2);
+document.getElementById('zoomReset').onclick = () => initialFit();
+
+function renderLines() {
+  const svg = document.getElementById('lines');
+  svg.innerHTML = '';
+  nodes.forEach(n => {
+    if (!matchesFilter(n) && state.filter !== 'all') return;
+    n.prereq.forEach(pid => {
+      const p = nodes.find(x => x.id === pid);
+      if (!p) return;
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', p.x); line.setAttribute('y1', p.y);
+      line.setAttribute('x2', n.x); line.setAttribute('y2', n.y);
+      const isUnlocked = cur().unlocked.has(n.id);
+      const isAvail = isAvailable(n);
+      line.setAttribute('stroke', isUnlocked ? '#58a6ff' : isAvail ? '#3fb950' : '#30363d');
+      line.setAttribute('stroke-width', isUnlocked ? 3 : isAvail ? 2.5 : 2);
+      if (!isUnlocked && !isAvail) line.setAttribute('stroke-dasharray', '6 4');
+      line.setAttribute('stroke-linecap', 'round');
+      svg.appendChild(line);
+    });
+  });
+}
+
+function renderNodes() {
+  world.querySelectorAll('.node').forEach(el => el.remove());
+  const rec = getRecommended();
+  nodes.forEach(n => {
+    const div = document.createElement('div');
+    div.className = 'node ' + n.type;
+    div.dataset.id = n.id;
+    div.textContent = n.name;
+    div.style.left = n.x + 'px';
+    div.style.top = n.y + 'px';
+    if (n.type === 'branch' || n.type === 'start') div.classList.add('unlocked');
+    else if (cur().unlocked.has(n.id)) div.classList.add('unlocked');
+    else if (isAvailable(n)) div.classList.add('available');
+    if (rec.includes(n.id)) div.classList.add('recommended');
+    if (!matchesFilter(n)) div.classList.add('dim');
+    div.addEventListener('click', () => { if (panMoved > 8) return; handleNodeClick(n); });
+    world.appendChild(div);
+  });
+}
+
+function renderHUD() {
+  document.getElementById('lvl').textContent = level();
+  document.getElementById('rank').textContent = rank();
+  document.getElementById('xp').textContent = cur().xp;
+}
+
+function render() { renderHUD(); renderLines(); renderNodes(); }
+
+function handleNodeClick(node) {
+  if (node.type === 'branch' || node.type === 'start') {
+    if (node.type === 'branch') openSheet(node);
+    return;
+  }
+  openSheet(node);
+}
+
+function openSheet(node) {
+  currentSheetNode = node;
+  const sheet = document.getElementById('sheet');
+  const content = document.getElementById('sheet-content');
+  const backdrop = document.getElementById('bs-backdrop');
+
+  let html = `<div class="sheet-title">${node.name}</div>`;
+  html += `<div class="sheet-desc">${node.desc || ''}</div>`;
+
+  const unlocked = cur().unlocked.has(node.id);
+  const available = isAvailable(node);
+
+  html += `<div class="sheet-meta">`;
+  if (node.xp > 0) html += `<span class="badge xp">+${node.xp} XP</span>`;
+  if (unlocked) html += `<span class="badge done">✅ Изучено</span>`;
+  else if (available) html += `<span class="badge">🔓 Доступно</span>`;
+  else if (node.type !== 'branch' && node.type !== 'start') html += `<span class="badge locked">🔒 Заблокировано</span>`;
+  html += `</div>`;
+
+  if (node.details && node.details.length) {
+    html += `<div class="section-hdr">📚 Что изучить</div><ul class="details-list">`;
+    node.details.forEach(d => html += `<li>${d}</li>`);
+    html += `</ul>`;
+  }
+  if (node.warnings && node.warnings.length) {
+    html += `<div class="section-hdr" style="color:var(--red)">⚠️ Что НЕ делать</div><ul class="warn-list">`;
+    node.warnings.forEach(w => html += `<li>${w}</li>`);
+    html += `</ul>`;
+  }
+  if (node.resources && node.resources.length) {
+    html += `<div class="section-hdr">📖 Ресурсы</div><ul class="resource-list">`;
+    node.resources.forEach(r => html += `<li>${r}</li>`);
+    html += `</ul>`;
+  }
+  if (node.prereq && node.prereq.length && !unlocked) {
+    html += `<div class="section-hdr">Требует</div><div style="font-size:12px;color:var(--muted)">`;
+    html += node.prereq.map(p => { const pn = nodes.find(x => x.id === p); return pn ? pn.name : p; }).join(', ');
+    html += `</div>`;
+  }
+
+  if (node.type === 'branch' || node.type === 'start') {
+  } else if (unlocked) {
+    html += `<div class="section-hdr">📝 Заметка</div>`;
+    const note = cur().notes[node.id] || '';
+    html += `<textarea class="notes-area" id="note-input" placeholder="Заметки по навыку...">${escapeHtml(note)}</textarea>`;
+    html += `<button class="action-btn secondary" id="save-note">Сохранить заметку</button>`;
+  } else if (available) {
+    if (QUIZZES[node.id]) html += `<button class="action-btn boss" id="unlock-btn">⚔️ Пройти испытание</button>`;
+    else html += `<button class="action-btn" id="unlock-btn">Разблокировать</button>`;
+  } else {
+    html += `<button class="action-btn locked" disabled>Заблокировано — сначала изучите предпосылки</button>`;
+  }
+
+  content.innerHTML = html;
+
+  const unlockBtn = document.getElementById('unlock-btn');
+  if (unlockBtn) {
+    unlockBtn.onclick = () => {
+      if (QUIZZES[node.id]) { closeSheet(); openQuiz(node.id); }
+      else { doUnlock(node); closeSheet(); }
+    };
+  }
+  const saveNoteBtn = document.getElementById('save-note');
+  if (saveNoteBtn) {
+    saveNoteBtn.onclick = () => {
+      const v = document.getElementById('note-input').value;
+      if (v.trim()) cur().notes[node.id] = v;
+      else delete cur().notes[node.id];
+      saveAll();
+      showToast('Заметка сохранена', 'ok');
+      closeSheet();
+    };
+  }
+
+  backdrop.classList.add('open');
+  sheet.classList.add('open');
+}
+
+function closeSheet() {
+  document.getElementById('sheet').classList.remove('open');
+  document.getElementById('bs-backdrop').classList.remove('open');
+  currentSheetNode = null;
+}
+document.getElementById('bs-backdrop').onclick = closeSheet;
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function doUnlock(node) {
+  if (cur().unlocked.has(node.id)) return;
+  if (!isAvailable(node)) return;
+  const prevLvl = level();
+  cur().unlocked.add(node.id);
+  cur().xp += node.xp;
+  saveAll();
+  render();
+  checkLevelUp(prevLvl);
+  showToast(`+${node.xp} XP`, 'ok');
+}
+
+function checkLevelUp(prev) {
+  const nl = level();
+  if (nl > prev) {
+    const el = document.getElementById('levelup');
+    el.innerHTML = `🎉 УРОВЕНЬ ${nl}<br><span style="font-size:14px;font-weight:600">${RANKS[Math.min(nl, RANKS.length-1)]}</span>`;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2200);
+  }
+}
+
+function openQuiz(nodeId) {
+  const quiz = QUIZZES[nodeId];
+  const node = nodes.find(n => n.id === nodeId);
+  if (!quiz || !node) return;
+  currentQuiz = { nodeId, answers: new Array(quiz.questions.length).fill(-1) };
+  const bg = document.getElementById('quiz-bg');
+  const modal = document.getElementById('quiz-modal');
+  let html = `<div class="quiz-title">⚔️ Испытание: ${node.name}</div>`;
+  html += `<div class="quiz-sub">Ответь правильно на все вопросы, чтобы разблокировать</div>`;
+  quiz.questions.forEach((q, i) => {
+    html += `<div class="q-item" data-q="${i}"><div class="q-text">${i+1}. ${q.q}</div>`;
+    q.options.forEach((opt, j) => {
+      html += `<button class="q-opt" data-q="${i}" data-o="${j}">${opt}</button>`;
+    });
+    html += `</div>`;
+  });
+  html += `<div class="quiz-feedback" id="quiz-feedback"></div>`;
+  html += `<div class="quiz-actions"><button id="quiz-cancel">Отмена</button><button id="quiz-submit">Проверить</button></div>`;
+  modal.innerHTML = html;
+  bg.classList.add('open');
+  modal.querySelectorAll('.q-opt').forEach(btn => {
+    btn.onclick = () => {
+      const qi = +btn.dataset.q;
+      const oi = +btn.dataset.o;
+      modal.querySelectorAll(`.q-opt[data-q="${qi}"]`).forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      currentQuiz.answers[qi] = oi;
+    };
+  });
+  document.getElementById('quiz-cancel').onclick = () => { bg.classList.remove('open'); currentQuiz = null; };
+  document.getElementById('quiz-submit').onclick = () => {
+    const fb = document.getElementById('quiz-feedback');
+    const allAnswered = currentQuiz.answers.every(a => a >= 0);
+    if (!allAnswered) { fb.textContent = 'Ответь на все вопросы'; fb.className = 'quiz-feedback err'; return; }
+    let allCorrect = true;
+    quiz.questions.forEach((q, i) => {
+      const correct = currentQuiz.answers[i] === q.correct;
+      if (!correct) allCorrect = false;
+      modal.querySelectorAll(`.q-opt[data-q="${i}"]`).forEach(b => {
+        if (+b.dataset.o === q.correct) b.classList.add('correct');
+        if (+b.dataset.o === currentQuiz.answers[i] && !correct) b.classList.add('wrong');
+      });
+    });
+    if (allCorrect) {
+      fb.textContent = '✅ Все верно! Испытание пройдено.';
+      fb.className = 'quiz-feedback ok';
+      const node = nodes.find(n => n.id === currentQuiz.nodeId);
+      setTimeout(() => { bg.classList.remove('open'); doUnlock(node); currentQuiz = null; }, 900);
+    } else {
+      fb.textContent = '❌ Есть ошибки. Попробуй ещё раз.';
+      fb.className = 'quiz-feedback err';
+    }
+  };
+}
+
+const searchPanel = document.getElementById('search-panel');
+const searchInput = document.getElementById('search-input');
+const searchResults = document.getElementById('search-results');
+
+document.getElementById('searchBtn').onclick = () => {
+  searchPanel.classList.add('open');
+  setTimeout(() => searchInput.focus(), 100);
+  renderSearchResults('');
+};
+document.getElementById('search-close').onclick = () => {
+  searchPanel.classList.remove('open');
+  searchInput.value = '';
+  renderSearchResults('');
+};
+searchInput.addEventListener('input', () => { renderSearchResults(searchInput.value); });
+
+function renderSearchResults(query) {
+  const q = query.trim().toLowerCase();
+  const matches = !q ? [] : nodes.filter(n => {
+    if (n.type === 'branch' || n.type === 'start') return false;
+    const name = n.name.toLowerCase();
+    const desc = (n.desc || '').toLowerCase();
+    const det = (n.details || []).join(' ').toLowerCase();
+    return name.includes(q) || desc.includes(q) || det.includes(q);
+  });
+  if (!q) { searchResults.innerHTML = '<div class="search-empty">Введи запрос...</div>'; return; }
+  if (!matches.length) { searchResults.innerHTML = '<div class="search-empty">Ничего не найдено</div>'; return; }
+  searchResults.innerHTML = matches.slice(0, 20).map(n => {
+    const stateIcon = cur().unlocked.has(n.id) ? '✅' : isAvailable(n) ? '🔓' : '🔒';
+    return `<div class="search-result" data-id="${n.id}">
+      <div class="sr-title">${stateIcon} ${n.name}</div>
+      <div class="sr-meta">${n.desc || ''}</div>
+    </div>`;
+  }).join('');
+  searchResults.querySelectorAll('.search-result').forEach(el => {
+    el.onclick = () => {
+      const id = el.dataset.id;
+      const node = nodes.find(n => n.id === id);
+      searchPanel.classList.remove('open');
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      zoom = Math.max(minZoom, Math.min(MAX_ZOOM, 0.8));
+      panX = vw / 2 - node.x * zoom;
+      panY = vh / 2 - node.y * zoom;
+      applyTransform();
+      setTimeout(() => openSheet(node), 300);
+    };
+  });
+}
+
+document.getElementById('menuBtn').onclick = () => {
+  document.getElementById('menu-panel').classList.add('open');
+  document.getElementById('menu-backdrop').classList.add('open');
+};
+document.getElementById('menu-backdrop').onclick = () => {
+  document.getElementById('menu-panel').classList.remove('open');
+  document.getElementById('menu-backdrop').classList.remove('open');
+};
+
+document.querySelectorAll('#filter-chips .chip').forEach(chip => {
+  chip.onclick = () => {
+    document.querySelectorAll('#filter-chips .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    state.filter = chip.dataset.filter;
+    render();
+    document.getElementById('menu-panel').classList.remove('open');
+    document.getElementById('menu-backdrop').classList.remove('open');
+  };
+});
+
+document.querySelectorAll('.profile-row .chip').forEach(chip => {
+  chip.onclick = () => {
+    document.querySelectorAll('.profile-row .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    state.profile = chip.dataset.profile;
+    saveAll();
+    render();
+  };
+});
+
+document.getElementById('themeBtn').onclick = () => {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  document.body.classList.toggle('light', state.theme === 'light');
+  saveAll();
+  showToast(state.theme === 'dark' ? 'Тёмная тема' : 'Светлая тема', 'ok');
+};
+
+document.getElementById('exportBtn').onclick = () => {
+  const d = {
+    profile: state.profile,
+    unlocked: [...cur().unlocked],
+    xp: cur().xp,
+    notes: cur().notes,
+    exportedAt: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(d, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `trainer-tree-${state.profile}-${Date.now()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Файл скачан', 'ok');
+};
+
+document.getElementById('importBtn').onclick = () => {
+  document.getElementById('importFile').click();
+};
+document.getElementById('importFile').onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const d = JSON.parse(ev.target.result);
+      if (d.unlocked) {
+        cur().unlocked = new Set([...AUTO, ...d.unlocked]);
+        cur().xp = d.xp || 0;
+        cur().notes = d.notes || {};
+        saveAll();
+        render();
+        showToast('Прогресс импортирован', 'ok');
+        document.getElementById('menu-panel').classList.remove('open');
+        document.getElementById('menu-backdrop').classList.remove('open');
+      } else {
+        showToast('Неверный формат файла', 'err');
+      }
+    } catch(err) {
+      showToast('Ошибка чтения файла', 'err');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+};
+
+document.getElementById('resetBtn').onclick = () => {
+  if (!confirm(`Сбросить профиль ${state.profile}? Прогресс будет удалён.`)) return;
+  cur().unlocked = new Set(AUTO);
+  cur().xp = 0;
+  cur().notes = {};
+  saveAll();
+  render();
+  showToast('Профиль сброшен', 'ok');
+  document.getElementById('menu-panel').classList.remove('open');
+  document.getElementById('menu-backdrop').classList.remove('open');
+};
+
+let toastTimer = null;
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show ' + (type || '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+loadAll();
+document.body.classList.toggle('light', state.theme === 'light');
+document.querySelectorAll('.profile-row .chip').forEach(c => {
+  c.classList.toggle('active', c.dataset.profile === state.profile);
+});
+computeBounds();
+initialFit();
+render();
+
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    updateZoomLimits();
+    if (zoom < minZoom) zoom = minZoom;
+    if (zoom > MAX_ZOOM) zoom = MAX_ZOOM;
+    applyTransform();
+  }, 150);
+});
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
