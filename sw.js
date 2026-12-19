@@ -1,4 +1,4 @@
-const CACHE = 'trainer-tree-v9';
+const CACHE = 'trainer-tree-v10';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', e => {
