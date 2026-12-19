@@ -1292,6 +1292,10 @@ window.addEventListener('resize', () => {
 });
 </script>
 <script>
+ nodes.forEach(n => { n.y = 1050 - n.y; });
+computeBounds();
+initialFit();
+render();
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
