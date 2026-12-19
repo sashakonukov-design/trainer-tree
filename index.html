@@ -1297,14 +1297,22 @@ const b1node = nodes.find(n => n.id === 'b1');
 if (b1node) b1node.name = '💪 ТЕЛО И СИЛА';
 
 function applyDirection(dir) {
+  nodes.forEach(n => { n._ox = n.x; n._oy = n.y; });
+const b1node = nodes.find(n => n.id === 'b1');
+if (b1node) b1node.name = '💪 ТЕЛО И СИЛА';
+
+function applyDirection(dir) {
+  const SCALE_Y = 2.5;
   nodes.forEach(n => {
     const ox = n._ox, oy = n._oy;
-    if (dir === 'down')      { n.x = ox;        n.y = oy; }
-    else if (dir === 'up')   { n.x = ox;        n.y = 1050 - oy; }
-    else if (dir === 'left') { n.x = 1050 - oy; n.y = ox; }
-    else if (dir === 'right'){ n.x = oy;        n.y = ox; }
+    if (dir === 'down')      { n.x = ox;                    n.y = oy; }
+    else if (dir === 'up')   { n.x = ox;                    n.y = 1050 - oy; }
+    else if (dir === 'left') { n.x = (1050 - oy) * SCALE_Y; n.y = ox; }
+    else if (dir === 'right'){ n.x = oy * SCALE_Y;          n.y = ox; }
   });
   computeBounds();
+  world.style.width  = (bounds.maxX + 200) + 'px';
+  world.style.height = (bounds.maxY + 200) + 'px';
   initialFit();
   render();
   document.querySelectorAll('.dir-chip').forEach(c => {
